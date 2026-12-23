@@ -48,6 +48,32 @@ h2{margin:6px 0 14px;font-size:20px}
 @keyframes pop{0%{transform:scale(.3)}60%{transform:scale(1.2)}100%{transform:scale(1)}}
 .rev{border:1px solid var(--line);border-radius:16px;padding:14px;margin-top:12px;line-height:1.6}
 .rev b{display:block;margin-bottom:4px}
+
+.testbtn{width:100%;margin:4px 0 6px;padding:18px;border:0;border-radius:16px;font-size:19px;font-weight:800;color:#fff;background:linear-gradient(90deg,#7c3aed,#db2777);cursor:pointer;box-shadow:0 10px 22px rgba(124,58,237,.35);transition:.2s;font-family:inherit;line-height:1.45}
+.testbtn:active{transform:scale(.98)}
+.testbtn small{display:block;font-size:13px;font-weight:600;opacity:.92}
+.timer{font-size:19px;font-weight:900;font-variant-numeric:tabular-nums;background:rgba(124,58,237,.12);color:#7c3aed;padding:4px 14px;border-radius:99px}
+@media(prefers-color-scheme:dark){.timer{color:#c4b5fd}}
+.timer.low{background:var(--badbg);color:var(--bad)}
+.opt.seltest{border-color:#2563eb;background:rgba(37,99,235,.13)}
+.opt.seltest .lt{background:#2563eb;color:#fff}
+.navrow{display:flex;gap:10px;margin-top:18px}
+.navbtn{flex:1;padding:14px 6px;border:2px solid var(--line);border-radius:14px;background:var(--card);color:var(--ink);font-size:15px;font-weight:800;cursor:pointer;font-family:inherit}
+.navbtn:disabled{opacity:.35;cursor:default}
+.navbtn.markbtn.on{background:rgba(245,158,11,.2);border-color:var(--gold)}
+.palette{display:grid;grid-template-columns:repeat(10,1fr);gap:7px;margin-top:14px}
+.pal{padding:9px 0;border:2px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);font-size:13px;font-weight:800;cursor:pointer;font-family:inherit}
+.pal.ans{background:var(--ok);border-color:var(--ok);color:#fff}
+.pal.mk{background:var(--gold);border-color:var(--gold);color:#fff}
+.pal.ans.mk{background:linear-gradient(135deg,var(--ok) 50%,var(--gold) 50%);border-color:var(--gold)}
+.pal.cur{outline:3px solid #2563eb;outline-offset:1px}
+.legend{display:flex;flex-wrap:wrap;gap:12px;margin-top:12px;color:var(--mut);font-size:13px;font-weight:700}
+.legend i{display:inline-block;width:14px;height:14px;border-radius:4px;vertical-align:-2px;margin-right:5px;border:2px solid var(--line)}
+.brow{display:flex;justify-content:space-between;gap:10px;padding:11px 4px;border-bottom:1px solid var(--line);font-size:16px}
+.brow b{font-variant-numeric:tabular-nums}
+.rev.ok{border-left:6px solid var(--ok)}
+.rev.no{border-left:6px solid var(--bad)}
+.rev.skip{border-left:6px solid var(--mut)}
 .foot{text-align:center;color:var(--mut);margin-top:22px;font-size:14px}
 </style></head><body><div class="wrap">
 <header>
@@ -57,6 +83,7 @@ h2{margin:6px 0 14px;font-size:20px}
 <div class="count"><b id="days">–</b><span>दिन बाकी हैं<br>लिखित परीक्षा · 4 अप्रैल 2027</span></div>
 </header>
 <div class="card" id="home">
+<button class="testbtn" id="teststart">📝 प्रैक्टिस टेस्ट (100 प्रश्न, 2 घंटे)<small>छत्तीसगढ़ GK 30 · गणित 20 · रीज़निंग 20 · भारत सामान्य ज्ञान 15 · कंप्यूटर 10 · हिंदी 5 — कुल 100 अंक</small></button>
 <h2>🎯 विषय चुनिए</h2>
 <div class="grid" id="cats"></div>
 <button class="big" id="start">▶ क्विज़ शुरू करें</button>
@@ -75,6 +102,33 @@ h2{margin:6px 0 14px;font-size:20px}
 <p id="msg" style="text-align:center;font-size:17px"></p>
 <div id="wronglist"></div>
 <button class="big" id="again">↻ फिर से शुरू करें</button>
+</div>
+
+<div class="card" id="test" style="display:none">
+<div class="meta"><span class="pill" id="tcat"></span><span class="timer" id="ttimer">2:00:00</span></div>
+<div class="bar"><div id="tprog"></div></div>
+<div class="meta"><span id="tqnum"></span><span id="tatt"></span></div>
+<h2 id="tqtext"></h2><div id="topts"></div>
+<div class="navrow">
+<button class="navbtn" id="tprev">← पिछला</button>
+<button class="navbtn markbtn" id="tmark">🔖 बाद के लिए रखें</button>
+<button class="navbtn" id="tnext">अगला →</button>
+</div>
+<h2 style="margin-top:22px">🧭 प्रश्न सूची</h2>
+<div class="palette" id="palette"></div>
+<div class="legend"><span><i style="background:var(--ok);border-color:var(--ok)"></i>उत्तर दिया</span><span><i style="background:var(--gold);border-color:var(--gold)"></i>बाद के लिए रखा</span><span><i></i>बाकी है</span></div>
+<button class="big" id="tsubmit">✅ टेस्ट जमा करें</button>
+</div>
+<div class="card" id="testresult" style="display:none">
+<div class="trophy" id="ttrophy">🏆</div>
+<div class="score" id="tscore"></div>
+<p id="tmsg" style="text-align:center;font-size:17px"></p>
+<h2>📊 विषयवार अंक</h2>
+<div id="tbreak"></div>
+<h2 style="margin-top:22px">🔑 उत्तर कुंजी (व्याख्या सहित)</h2>
+<div id="tkey"></div>
+<button class="big" id="tretake">↻ नया प्रैक्टिस टेस्ट दें</button>
+<button class="big" id="thome" style="background:linear-gradient(90deg,#2563eb,#059669)">🏠 होम पर जाएं</button>
 </div>
 <p class="foot">रोज़ के 20 प्रश्न, बिना नागा — यही तैयारी का सबसे पक्का तरीका है।</p>
 </div>
@@ -121,4 +175,100 @@ function finish(){$("quiz").style.display="none";$("result").style.display="bloc
  [...$("wronglist").querySelectorAll(".rev")].forEach((d,i)=>{d.querySelector("b").textContent=wrong[i].q;
   d.querySelector("span").textContent="सही उत्तर: "+wrong[i].o[wrong[i].a]+" — "+wrong[i].e;});}
 $("again").onclick=()=>{$("result").style.display="none";$("home").style.display="block";};
+
+// ===== Practice Test (100 प्रश्न, 2 घंटे) =====
+const TEST_PLAN=[
+ {label:"छत्तीसगढ़ GK",n:30,cats:["छत्तीसगढ़ परिचय","छत्तीसगढ़ भूगोल","जनजातियाँ","लोक संस्कृति","इतिहास","प्रशासन","योजनाएँ","जिला दर्शन"]},
+ {label:"गणित",n:20,cats:["गणित"]},
+ {label:"रीज़निंग",n:20,cats:["रीज़निंग"]},
+ {label:"भारत सामान्य ज्ञान",n:15,cats:["भारत GK","भारत भूगोल","संविधान"]},
+ {label:"कंप्यूटर",n:10,cats:["कंप्यूटर"]},
+ {label:"हिंदी",n:5,cats:["हिंदी"]}
+];
+let tlist=[],tidx=0,tans=[],tmark=[],tleft=7200,ttimerId=null;
+const fmtT=sec=>{sec=Math.max(0,sec);const h=Math.floor(sec/3600),m=Math.floor(sec%3600/60),x=sec%60;
+ return h+":"+String(m).padStart(2,"0")+":"+String(x).padStart(2,"0");};
+function startTest(){
+ tlist=[];
+ TEST_PLAN.forEach(plan=>{
+  const pool=shuffle(QUESTIONS.filter(q=>plan.cats.includes(q.c)));
+  pool.slice(0,plan.n).forEach(q=>tlist.push(Object.assign({},q,{sec:plan.label})));
+ });
+ tidx=0;tans=new Array(tlist.length).fill(-1);tmark=new Array(tlist.length).fill(false);
+ tleft=7200;
+ $("home").style.display="none";$("quiz").style.display="none";$("result").style.display="none";
+ $("testresult").style.display="none";$("test").style.display="block";
+ clearInterval(ttimerId);
+ $("ttimer").textContent=fmtT(tleft);$("ttimer").classList.remove("low");
+ ttimerId=setInterval(()=>{tleft--;$("ttimer").textContent=fmtT(tleft);
+  if(tleft<=600)$("ttimer").classList.add("low");
+  if(tleft<=0){clearInterval(ttimerId);finishTest(true);}},1000);
+ showTest();window.scrollTo(0,0);
+}
+function showTest(){
+ const q=tlist[tidx];
+ $("tcat").textContent=q.sec+" · "+q.c;
+ $("tqnum").textContent="प्रश्न "+(tidx+1)+" / "+tlist.length;
+ const done=tans.filter(a=>a>=0).length;
+ $("tatt").textContent="उत्तर दिए: "+done+" / "+tlist.length;
+ $("tprog").style.width=(done/tlist.length*100)+"%";
+ $("tqtext").textContent=q.q;
+ const box=$("topts");box.innerHTML="";
+ q.o.forEach((t,i)=>{const b=document.createElement("button");
+  b.className="opt"+(tans[tidx]===i?" seltest":"");
+  b.innerHTML='<span class="lt">'+"ABCD"[i]+"</span><span></span>";b.lastChild.textContent=t;
+  b.onclick=()=>{tans[tidx]=(tans[tidx]===i?-1:i);showTest();};
+  box.appendChild(b);});
+ $("tprev").disabled=tidx===0;
+ $("tnext").disabled=tidx===tlist.length-1;
+ $("tmark").classList.toggle("on",tmark[tidx]);
+ $("tmark").textContent=tmark[tidx]?"🔖 रखा हुआ है (हटाएं)":"🔖 बाद के लिए रखें";
+ const pal=$("palette");pal.innerHTML="";
+ tlist.forEach((_,i)=>{const b=document.createElement("button");
+  b.className="pal"+(tans[i]>=0?" ans":"")+(tmark[i]?" mk":"")+(i===tidx?" cur":"");
+  b.textContent=i+1;
+  b.onclick=()=>{tidx=i;showTest();window.scrollTo(0,0);};
+  pal.appendChild(b);});
+}
+$("teststart").onclick=startTest;
+$("tprev").onclick=()=>{if(tidx>0){tidx--;showTest();}};
+$("tnext").onclick=()=>{if(tidx<tlist.length-1){tidx++;showTest();}};
+$("tmark").onclick=()=>{tmark[tidx]=!tmark[tidx];showTest();};
+$("tsubmit").onclick=()=>{
+ const done=tans.filter(a=>a>=0).length,left=tlist.length-done,mk=tmark.filter(Boolean).length;
+ if(confirm("आपने "+done+" / "+tlist.length+" प्रश्नों के उत्तर दिए हैं।\nबाकी प्रश्न: "+left+" · बाद के लिए रखे: "+mk+"\n\nक्या टेस्ट जमा कर दें? जमा करने के बाद उत्तर नहीं बदल पाएंगे।")){
+  clearInterval(ttimerId);finishTest(false);}
+};
+function finishTest(auto){
+ $("test").style.display="none";$("testresult").style.display="block";
+ let score=0;const br={};
+ TEST_PLAN.forEach(p=>br[p.label]={got:0,total:0});
+ tlist.forEach((q,i)=>{br[q.sec].total++;
+  if(tans[i]===q.a){score++;br[q.sec].got++;}});
+ const pct=Math.round(score/tlist.length*100);
+ $("ttrophy").textContent=pct>=80?"🏆":pct>=50?"🎉":"💪";
+ $("tscore").textContent=score+" / "+tlist.length;
+ const taken=7200-Math.max(0,tleft);
+ $("tmsg").textContent=(auto?"⏰ समय समाप्त हो गया, टेस्ट अपने आप जमा हो गया। ":"")+
+  pct+"% अंक · लिया गया समय: "+fmtT(taken)+
+  (pct>=80?" — शानदार! परीक्षा के लिए तैयार हैं।":pct>=50?" — बहुत बढ़िया! नीचे उत्तर कुंजी से गलत प्रश्न दोहराइए।":" — अभ्यास जारी रखिए, नीचे उत्तर कुंजी से हर प्रश्न समझिए।");
+ const bd=$("tbreak");bd.innerHTML="";
+ TEST_PLAN.forEach(p=>{const d=document.createElement("div");d.className="brow";
+  const a=document.createElement("span");a.textContent=p.label;
+  const b=document.createElement("b");b.textContent=br[p.label].got+" / "+br[p.label].total;
+  d.appendChild(a);d.appendChild(b);bd.appendChild(d);});
+ const key=$("tkey");key.innerHTML="";
+ tlist.forEach((q,i)=>{const d=document.createElement("div");
+  d.className="rev "+(tans[i]===-1?"skip":tans[i]===q.a?"ok":"no");
+  const h=document.createElement("b");
+  h.textContent=(i+1)+". ["+q.sec+"] "+q.q;
+  const body=document.createElement("span");
+  body.textContent=(tans[i]===-1?"आपका उत्तर: नहीं दिया। ":
+    "आपका उत्तर: "+q.o[tans[i]]+(tans[i]===q.a?" ✅ ":" ❌ "))+
+   "सही उत्तर: "+q.o[q.a]+" — "+q.e;
+  d.appendChild(h);d.appendChild(body);key.appendChild(d);});
+ window.scrollTo(0,0);
+}
+$("tretake").onclick=startTest;
+$("thome").onclick=()=>{$("testresult").style.display="none";$("home").style.display="block";window.scrollTo(0,0);};
 </script></body></html>
