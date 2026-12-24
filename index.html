@@ -182,6 +182,10 @@ function card(name,icon,color,n){
  b.innerHTML='<span class="ic" style="background:'+color+'">'+icon+'</span><b>'+(name||"सभी विषय (मिश्रित)")+'</b><small>'+n+' प्रश्न</small>';
  b.onclick=()=>{sel=name;renderCats();};return b;}
 function renderCats(){const g=$("cats");g.innerHTML="";
+ const tb=document.createElement("button");tb.className="subj";tb.style.borderColor="#b45309";tb.style.background="linear-gradient(135deg,rgba(180,83,9,.14),rgba(22,163,74,.14))";
+ tb.innerHTML='<span class="ic" style="background:linear-gradient(135deg,#b45309,#16a34a)">🗺️</span><b>थ्योरी</b><small>14 विषय · नक्शा सहित पढ़ें</small>';
+ tb.onclick=()=>{renderTheory();$("home").style.display="none";$("theorydetail").style.display="none";$("theoryhome").style.display="block";window.scrollTo(0,0);};
+ g.appendChild(tb);
  g.appendChild(card("","🔀","linear-gradient(135deg,#2563eb,#059669)",QUESTIONS.length));
  Object.keys(counts).forEach(c=>{const i=ICONS[c]||["📖","#2563eb"];g.appendChild(card(c,i[0],i[1],counts[c]));});}
 renderCats();
