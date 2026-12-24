@@ -28,6 +28,25 @@
   #vignette{position:fixed;inset:0;pointer-events:none;z-index:3;background:radial-gradient(ellipse at center,transparent 58%,rgba(30,20,5,.28) 100%)}
   .spin{width:54px;height:54px;border:7px solid #bbf7d0;border-top-color:#16a34a;border-radius:50%;animation:sp 0.9s linear infinite}
   @keyframes sp{to{transform:rotate(360deg)}}
+
+  #modeToggle{display:flex;gap:0;background:rgba(255,248,236,.95);border:3px solid #15803d;border-radius:14px;overflow:hidden;box-shadow:0 4px 14px rgba(0,0,0,.3)}
+  #modeToggle button{font-size:16px;font-weight:800;padding:10px 14px;border:0;background:transparent;color:#14532d;cursor:pointer;font-family:inherit}
+  #modeToggle button.active{background:linear-gradient(90deg,#16a34a,#059669);color:#fff}
+  #districtBanner{display:none;position:fixed;top:66px;left:50%;transform:translateX(-50%);z-index:6;width:min(560px,94vw);background:rgba(255,248,236,.96);border:3px solid #b45309;border-radius:16px;padding:10px 16px;text-align:center;font-size:18px;color:#292524;box-shadow:0 8px 24px rgba(0,0,0,.35);pointer-events:none}
+  #districtBanner small{font-size:14.5px;line-height:1.5;color:#44403c}
+  #minimap{display:none;position:fixed;top:66px;right:10px;z-index:6;width:104px;height:148px;background:rgba(219,234,254,.85);border:3px solid #15803d;border-radius:14px;box-shadow:0 6px 18px rgba(0,0,0,.3)}
+  #joyBase{display:none;position:fixed;left:20px;bottom:26px;z-index:7;width:148px;height:148px;border-radius:50%;background:rgba(20,83,45,.38);border:3px solid rgba(255,255,255,.75);touch-action:none;box-shadow:0 8px 24px rgba(0,0,0,.35)}
+  #joyBase:before{content:"🕹️";position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:30px;opacity:.55}
+  #joyKnob{position:absolute;left:50%;top:50%;width:64px;height:64px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#bbf7d0,#16a34a 70%);border:3px solid #fff;transform:translate(-50%,-50%);box-shadow:0 6px 16px rgba(0,0,0,.4);pointer-events:none}
+  .gameBtn{display:none;position:fixed;right:22px;z-index:7;width:88px;height:88px;border-radius:50%;border:3px solid #fff;color:#fff;font-size:18px;font-weight:800;font-family:inherit;cursor:pointer;touch-action:none;box-shadow:0 8px 24px rgba(0,0,0,.4)}
+  #jumpBtn{bottom:128px;background:radial-gradient(circle at 35% 30%,#fbbf24,#d97706 72%)}
+  #runBtn{bottom:26px;right:118px;width:78px;height:78px;background:radial-gradient(circle at 35% 30%,#60a5fa,#2563eb 72%)}
+  #runBtn.on{background:radial-gradient(circle at 35% 30%,#f87171,#dc2626 72%)}
+  body.gameOn #districtBanner,body.gameOn #minimap{display:block}
+  body.gameOn #joyBase{display:block}
+  body.gameOn .gameBtn{display:block}
+  body.gameOn #hint,body.gameOn #scalePanel{display:none}
+  @media(max-width:640px){ #minimap{width:78px;height:112px;top:118px} #districtBanner{top:118px;font-size:16px} }
 </style>
 <script type="importmap">
 {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}
@@ -38,6 +57,7 @@
 <div id="scene"></div><div id="vignette"></div>
 <div id="hud">
   <div class="title">🎮 3D छत्तीसगढ़</div>
+  <div id="modeToggle"><button id="modeMap" class="active">🗺️ नक्शा</button><button id="modeGame">🎮 गेम (चरित्र से घूमें)</button></div>
   <select id="districtSel"><option value="">📍 जिला चुनिए — वहाँ उड़कर जाएँ</option></select>
   <button class="btn" id="homeBtn">🏠 पूरा नक्शा</button>
   <a class="btn" href="index.html">← क्विज़ ऐप</a>
@@ -45,6 +65,12 @@
 <div id="hint">👆 एक उंगली / माउस खींचो = घुमाओ<br>🤏 दो उंगली / पहिया = zoom करो<br>📍 किसी जिले के नाम पर tap करो = वहाँ जाओ</div>
 <div id="scalePanel">🗺️ क्षेत्रफल: 1,35,191 वर्ग किमी<br>उत्तर-दक्षिण ≈ 740 किमी · पूर्व-पश्चिम ≈ 435 किमी
 <div id="scaleBarWrap"><div id="scaleBar"></div><div id="scaleLabel">100 किमी</div></div></div>
+
+<div id="districtBanner"></div>
+<canvas id="minimap" width="104" height="148"></canvas>
+<div id="joyBase"><div id="joyKnob"></div></div>
+<button class="gameBtn" id="jumpBtn">⬆️<br>कूदो</button>
+<button class="gameBtn" id="runBtn">🏃<br>तेज़</button>
 <div id="info"><button id="infoClose">✕</button><h2 id="infoName"></h2><span class="div" id="infoDiv"></span><p id="infoText"></p></div>
 
 <script type="module">
@@ -180,6 +206,14 @@ function heightAt(x,y){
   return h;
 }
 const groundY = heightAt;
+
+
+function clearSpot(x,y,r){
+  if(distRivers(x,y)<r) return false;
+  for(const L of LAKES) if(Math.hypot((x-L[0])/L[2],(y-L[1])/L[3])<1.25) return false;
+  for(const d of DIST) if(Math.hypot(x-d[1],y-d[2])<r) return false;
+  return true;
+}
 
 // ---------- renderer / scene / aasmaan ----------
 const renderer = new THREE.WebGLRenderer({antialias:true});
@@ -1138,7 +1172,7 @@ renderer.domElement.addEventListener('pointerup',e=>{
   if(!downAt) return;
   const moved=Math.hypot(e.clientX-downAt[0],e.clientY-downAt[1]);
   const dt=performance.now()-downAt[2]; downAt=null;
-  if(moved>7||dt>450) return;
+  if(moved>7||dt>450||game.on) return;
   const ndc=new THREE.Vector2(e.clientX/innerWidth*2-1,-(e.clientY/innerHeight)*2+1);
   ray.setFromCamera(ndc,camera);
   const hit=ray.intersectObjects(pickables,false)[0];
@@ -1168,12 +1202,525 @@ function updateScaleBar(){
   scaleLabelEl.textContent=best.km+' किमी';
 }
 
+
+// ================= GAME MODE: Bhola character + joystick =================
+// ---------- photo jaisi jagahen + collision list ----------
+const colliders=[]; // {x,z,r} world units
+function addCollider(xn,yn,r){ colliders.push({x:wx(xn),z:wz(yn),r}); }
+
+// --- 3. Bade ghane ped (bargad jaisi chhatri, mota tana, chabutra) ---
+function bigTree(x,y,s=1){
+  const g=new THREE.Group(), gy=heightAt(x,y);
+  const trunkMat=mat(0x6b4a2c);
+  const trunk=new THREE.Mesh(new THREE.CylinderGeometry(1.5,2.6,11,9),trunkMat);
+  trunk.position.y=5.5; trunk.castShadow=true; g.add(trunk);
+  for(let i=0;i<6;i++){ // moti tehniyaan
+    const a=i/6*Math.PI*2+.4;
+    const br=new THREE.Mesh(new THREE.CylinderGeometry(.5,1.0,9,7),trunkMat);
+    br.position.set(Math.cos(a)*3.4,12.4,Math.sin(a)*3.4);
+    br.rotation.z=Math.cos(a)*.85; br.rotation.x=-Math.sin(a)*.85;
+    br.castShadow=true; g.add(br);
+    const root=new THREE.Mesh(new THREE.CylinderGeometry(.28,.5,7,6),trunkMat); // latakti jadein
+    root.position.set(Math.cos(a)*6.4,7.5,Math.sin(a)*6.4); g.add(root);
+  }
+  const greens=[0x2e7d32,0x388e3c,0x43a047,0x1b5e20,0x4caf50];
+  for(let i=0;i<15;i++){
+    const a=Math.random()*Math.PI*2, rr=Math.random()*7.5;
+    const blob=new THREE.Mesh(new THREE.IcosahedronGeometry(4.6+Math.random()*3.4,1),
+      new THREE.MeshStandardMaterial({color:greens[i%5],roughness:1,flatShading:true}));
+    blob.position.set(Math.cos(a)*rr,15.5+Math.random()*4.5,Math.sin(a)*rr);
+    blob.scale.y=.72; blob.castShadow=true; g.add(blob);
+  }
+  const chabutra=new THREE.Mesh(new THREE.CylinderGeometry(6.4,6.9,1.1,18),
+    new THREE.MeshStandardMaterial({color:0xcbb59a,roughness:.95}));
+  chabutra.position.y=.55; chabutra.receiveShadow=true; g.add(chabutra);
+  g.scale.setScalar(s);
+  g.position.set(wx(x),gy-.3,wz(y)); scene.add(g);
+  addCollider(x,y,3.2*s);
+}
+[[.705,.625,1.15],[.475,.535,1.1],[.515,.665,1],[.545,.205,1.1],[.365,.655,.95],
+ [.615,.515,.95],[.435,.495,1],[.675,.805,.95],[.755,.695,.9],[.515,.435,.95]]
+ .forEach(t=>bigTree(t[0],t[1],t[2]));
+
+// --- 2. Aadhunik ghar (sheeshe ki balcony, taad, gaadi) ---
+const cars=[];
+function car(x,y,rot,color,path){
+  const g=new THREE.Group();
+  const body=new THREE.Mesh(new THREE.BoxGeometry(7.6,1.9,3.6),
+    new THREE.MeshStandardMaterial({color,roughness:.25,metalness:.55}));
+  body.position.y=1.45; body.castShadow=true; g.add(body);
+  const cabin=new THREE.Mesh(new THREE.BoxGeometry(4.1,1.8,3.3),
+    new THREE.MeshStandardMaterial({color:0x1e3a4c,roughness:.12,metalness:.4}));
+  cabin.position.set(-.3,3.2,0); cabin.castShadow=true; g.add(cabin);
+  [[2.6,1.75],[2.6,-1.75],[-2.6,1.75],[-2.6,-1.75]].forEach(w=>{
+    const wheel=new THREE.Mesh(new THREE.CylinderGeometry(1.05,1.05,.8,14),mat(0x16181a));
+    wheel.rotation.x=Math.PI/2; wheel.position.set(w[0],1.05,w[1]); g.add(wheel);
+    const hub=new THREE.Mesh(new THREE.CylinderGeometry(.48,.48,.86,10),
+      new THREE.MeshStandardMaterial({color:0xd7dde3,metalness:.7,roughness:.3}));
+    hub.rotation.x=Math.PI/2; hub.position.copy(wheel.position); g.add(hub);
+  });
+  const light=new THREE.Mesh(new THREE.BoxGeometry(.35,.55,3.1),
+    new THREE.MeshStandardMaterial({color:0xfff3b0,emissive:0xffdf80,emissiveIntensity:.7}));
+  light.position.set(3.85,1.6,0); g.add(light);
+  g.position.set(wx(x),heightAt(x,y)+.4,wz(y)); g.rotation.y=rot;
+  scene.add(g);
+  if(path) cars.push({g,path,ph:Math.random()});
+  else addCollider(x,y,4.2);
+  return g;
+}
+function palmTree(x,y,s=1){
+  const tex=treeTexture('taad');
+  const geo=new THREE.PlaneGeometry(13*s,22*s); geo.translate(0,11*s,0);
+  [0,Math.PI/2].forEach(rot=>{
+    const m=new THREE.Mesh(geo,new THREE.MeshStandardMaterial({map:tex,alphaTest:.42,
+      side:THREE.DoubleSide,roughness:1}));
+    m.position.set(wx(x),heightAt(x,y)-.3,wz(y)); m.rotation.y=rot+.4;
+    m.castShadow=true; scene.add(m);
+  });
+  addCollider(x,y,1.4);
+}
+function modernHouse(x,y,rot){
+  const g=new THREE.Group(), gy=heightAt(x,y);
+  const white=new THREE.MeshStandardMaterial({color:0xf5f1e8,roughness:.7});
+  const wood=new THREE.MeshStandardMaterial({color:0x8a5a34,roughness:.85});
+  const glass=new THREE.MeshStandardMaterial({color:0x7fc4de,roughness:.08,metalness:.35,
+    transparent:true,opacity:.72});
+  const main=new THREE.Mesh(new THREE.BoxGeometry(15,17,12),white);
+  main.position.y=8.5; main.castShadow=main.receiveShadow=true; g.add(main);
+  const side=new THREE.Mesh(new THREE.BoxGeometry(9,11,11),white);
+  side.position.set(11.5,5.5,0); side.castShadow=true; g.add(side);
+  // sheeshe ki balcony (2 manjil)
+  [6.2,12.4].forEach(by=>{
+    const bal=new THREE.Mesh(new THREE.BoxGeometry(13,3.4,.5),glass);
+    bal.position.set(0,by,6.6); g.add(bal);
+    const slab=new THREE.Mesh(new THREE.BoxGeometry(14,.7,2.6),white);
+    slab.position.set(0,by-2,6.2); slab.castShadow=true; g.add(slab);
+    const win=new THREE.Mesh(new THREE.BoxGeometry(11,4.6,.4),glass);
+    win.position.set(0,by+1.1,6.1); g.add(win);
+  });
+  const panel=new THREE.Mesh(new THREE.BoxGeometry(6.5,15,.5),wood); // lakdi wala hissa
+  panel.position.set(11.5,7.5,5.7); g.add(panel);
+  const roof=new THREE.Mesh(new THREE.BoxGeometry(17,.9,14),
+    new THREE.MeshStandardMaterial({color:0x3f444a,roughness:.8}));
+  roof.position.set(1,17.6,0); roof.castShadow=true; g.add(roof);
+  for(let i=0;i<6;i++){ // pergola ki patti
+    const slat=new THREE.Mesh(new THREE.BoxGeometry(9,.45,.8),wood);
+    slat.position.set(11.5,11.6,-4.5+i*1.8); g.add(slat);
+  }
+  const gate=new THREE.Mesh(new THREE.BoxGeometry(7,4.4,.5),
+    new THREE.MeshStandardMaterial({color:0xe8e2d4,roughness:.6}));
+  gate.position.set(2,2.2,10.5); g.add(gate);
+  const hedge=new THREE.Mesh(new THREE.BoxGeometry(24,1.8,1.6),
+    new THREE.MeshStandardMaterial({color:0x2e7d32,roughness:1}));
+  hedge.position.set(2,.9,12.6); g.add(hedge);
+  g.position.set(wx(x),gy-.3,wz(y)); g.rotation.y=rot; scene.add(g);
+  addCollider(x,y,11);
+  palmTree(x-.018,y+.012,1.05); palmTree(x+.026,y+.010,.95); palmTree(x+.030,y-.014,.9);
+}
+modernHouse(.466,.548,.5); modernHouse(.492,.530,-.4);
+modernHouse(.508,.678,.4); modernHouse(.534,.660,-.5);
+modernHouse(.698,.638,.6);
+car(.478,.558,1.2,0xf2f4f6); car(.520,.688,-.8,0xc0c6cc); car(.706,.622,.3,0x2563eb);
+// sadak par chalti gaadi (Raipur-Bilaspur)
+car(.49,.60,0,0xdc2626,[[.484,.552],[.50,.605],[.516,.660]]);
+car(.60,.66,0,0xf59e0b,[[.71,.632],[.62,.642],[.565,.655]]);
+
+// --- 1. Jharna-jheel kshetra (Chitrakoot): hans, kamal, phool, machhli, mehrab pul ---
+const swans=[], fishes=[];
+{
+  // neeli jheel jharne ke neeche
+  const jheel=new THREE.Mesh(new THREE.CircleGeometry(1,40),makeWater(0x075e86,0x35c4dc,.94,.35));
+  jheel.rotation.x=-Math.PI/2; jheel.scale.set(30,19,1);
+  jheel.position.set(wx(.522),1.15,wz(.152)); scene.add(jheel);
+  // chhota mehrab-daar pul
+  const pg=new THREE.Group();
+  const deckMat=new THREE.MeshStandardMaterial({color:0xa85f38,roughness:.9});
+  for(let i=0;i<11;i++){
+    const a=(i/10-.5)*1.15;
+    const seg=new THREE.Mesh(new THREE.BoxGeometry(3.4,.9,5.2),deckMat);
+    seg.position.set(Math.sin(a)*17,Math.cos(a)*5.2-1.6,0);
+    seg.rotation.z=-a; seg.castShadow=true; pg.add(seg);
+    [-2.45,2.45].forEach(z=>{
+      const post=new THREE.Mesh(new THREE.CylinderGeometry(.32,.32,2.2,7),mat(0x7a4a28));
+      post.position.set(Math.sin(a)*17,Math.cos(a)*5.2-.2,z); pg.add(post);
+    });
+  }
+  pg.position.set(wx(.522),2.2,wz(.150)); pg.rotation.y=.55; scene.add(pg);
+  // hans (swan)
+  function swan(cx,cz,r,ph){
+    const g=new THREE.Group();
+    const body=new THREE.Mesh(new THREE.SphereGeometry(1.55,16,12),
+      new THREE.MeshStandardMaterial({color:0xffffff,roughness:.6}));
+    body.scale.set(1.45,.82,1); body.position.y=.8; body.castShadow=true; g.add(body);
+    const tail=new THREE.Mesh(new THREE.ConeGeometry(.8,2.2,8),mat(0xf4f6f8));
+    tail.rotation.z=1.15; tail.position.set(-2.2,1.35,0); g.add(tail);
+    for(let i=0;i<4;i++){ // tedhi gardan
+      const seg=new THREE.Mesh(new THREE.CylinderGeometry(.34-i*.03,.38-i*.03,1.25,8),mat(0xffffff));
+      seg.position.set(1.9+Math.sin(i*.85)*.55,1.5+i*.95,0);
+      seg.rotation.z=-.5+Math.cos(i*.85)*.55; g.add(seg);
+    }
+    const head=new THREE.Mesh(new THREE.SphereGeometry(.55,10,8),mat(0xffffff));
+    head.position.set(2.75,5.15,0); head.scale.set(1.25,.85,.85); g.add(head);
+    const beak=new THREE.Mesh(new THREE.ConeGeometry(.3,1.15,8),mat(0xf97316));
+    beak.rotation.z=-Math.PI/2; beak.position.set(3.65,5.0,0); g.add(beak);
+    g.scale.setScalar(1.25);
+    scene.add(g); swans.push({g,cx,cz,r,ph});
+  }
+  swan(wx(.518),wz(.150),11,0); swan(wx(.530),wz(.157),8,2.4); swan(wx(.512),wz(.158),13,4.5);
+  // kamal ke patte + phool
+  for(let i=0;i<26;i++){
+    const a=Math.random()*Math.PI*2, rr=6+Math.random()*20;
+    const lx=wx(.522)+Math.cos(a)*rr, lz=wz(.152)+Math.sin(a)*rr*.6;
+    const leaf=new THREE.Mesh(new THREE.CircleGeometry(1.5+Math.random()*1.4,14),
+      new THREE.MeshStandardMaterial({color:0x2f9e44,roughness:.7,side:THREE.DoubleSide}));
+    leaf.rotation.x=-Math.PI/2; leaf.position.set(lx,1.32,lz); scene.add(leaf);
+    if(i%5===0){
+      const fl=new THREE.Mesh(new THREE.ConeGeometry(.85,1.5,8),
+        new THREE.MeshStandardMaterial({color:0xec4899,roughness:.6}));
+      fl.position.set(lx,2.1,lz); scene.add(fl);
+    }
+  }
+  // machhliyaan paani me
+  for(let i=0;i<14;i++){
+    const f=new THREE.Mesh(new THREE.ConeGeometry(.55,2.3,7),
+      new THREE.MeshStandardMaterial({color:i%2?0xfb923c:0xf472b6,roughness:.5,
+        transparent:true,opacity:.85}));
+    f.rotation.z=-Math.PI/2; f.scale.z=.45; scene.add(f);
+    fishes.push({f,cx:wx(.522),cz:wz(.152),r:5+Math.random()*17,ph:Math.random()*7,
+      sp:.25+Math.random()*.3});
+  }
+  // rang-birange phoolon ki kyaariyaan kinare par
+  const flowerCols=[0xec4899,0xef4444,0xfacc15,0xa855f7,0xffffff,0xfb923c];
+  const flowers=new THREE.InstancedMesh(new THREE.IcosahedronGeometry(.62,0),
+    new THREE.MeshStandardMaterial({roughness:.8}),420);
+  const m4=new THREE.Matrix4(), col=new THREE.Color();
+  for(let i=0;i<420;i++){
+    const spot=[[ .522,.152,34,22],[.478,.552,20,14],[.516,.672,20,14],[.705,.630,16,12]][i%4];
+    const a=Math.random()*Math.PI*2, rr=.75+Math.random()*.45;
+    const fx=wx(spot[0])+Math.cos(a)*spot[2]*rr, fz=wz(spot[1])+Math.sin(a)*spot[3]*rr;
+    const xn=fx/W+.5, yn=.5-fz/H;
+    m4.makeTranslation(fx,Math.max(heightAt(xn,yn),1.1)+.8+Math.random()*.7,fz);
+    flowers.setMatrixAt(i,m4);
+    flowers.setColorAt(i,col.set(flowerCols[i%6]));
+  }
+  scene.add(flowers);
+}
+deer(.503,.188); deer(.552,.192);   // jharne kinare hiran
+
+// ---------- Bhola character ----------
+const bhola=new THREE.Group();
+const bParts={};
+{
+  const skin=0xc98a5a, shirt=0x8a8f94, pant=0x2b4c8c, hair=0x17130f;
+  const hips=new THREE.Group(); hips.position.y=3.1; bhola.add(hips); bParts.hips=hips;
+  const torso=new THREE.Mesh(new THREE.CylinderGeometry(1.05,1.22,2.7,12),mat(shirt));
+  torso.position.y=1.5; torso.castShadow=true; hips.add(torso); bParts.torso=torso;
+  const headG=new THREE.Group(); headG.position.y=3.35; hips.add(headG); bParts.head=headG;
+  const head=new THREE.Mesh(new THREE.SphereGeometry(1.02,18,14),mat(skin));
+  head.position.y=.75; head.castShadow=true; headG.add(head);
+  const hairTop=new THREE.Mesh(new THREE.SphereGeometry(1.08,18,12,0,Math.PI*2,0,Math.PI*.52),mat(hair));
+  hairTop.position.set(0,.92,-.1); hairTop.scale.set(1,1,1.05); headG.add(hairTop);
+  const fringe=new THREE.Mesh(new THREE.SphereGeometry(.92,14,9),mat(hair)); // maathe par baal
+  fringe.position.set(0,1.32,.55); fringe.scale.set(1.05,.55,.75); headG.add(fringe);
+  const beard=new THREE.Mesh(new THREE.SphereGeometry(.88,14,10),mat(0x241a12)); // halki daadhi
+  beard.position.set(0,.18,.34); beard.scale.set(.92,.78,.82); headG.add(beard);
+  const face=new THREE.Mesh(new THREE.SphereGeometry(.8,14,10),mat(skin));
+  face.position.set(0,.62,.42); face.scale.set(.9,.95,.72); headG.add(face);
+  [-1,1].forEach(s=>{
+    const eye=new THREE.Mesh(new THREE.SphereGeometry(.11,8,6),mat(0x14100c));
+    eye.position.set(s*.34,.82,1.02); headG.add(eye);
+    const ear=new THREE.Mesh(new THREE.SphereGeometry(.24,8,6),mat(skin));
+    ear.position.set(s*1.0,.72,0); headG.add(ear);
+  });
+  const nose=new THREE.Mesh(new THREE.SphereGeometry(.17,8,6),mat(0xb87a4e));
+  nose.position.set(0,.55,1.08); headG.add(nose);
+  function limb(x,y,r,len,color,shoe){
+    const g=new THREE.Group(); g.position.set(x,y,0); hips.add(g);
+    const seg=new THREE.Mesh(new THREE.CylinderGeometry(r,r*.85,len,9),mat(color));
+    seg.position.y=-len/2; seg.castShadow=true; g.add(seg);
+    if(shoe){
+      const sh=new THREE.Mesh(new THREE.BoxGeometry(.72,.42,1.35),mat(0x2b2f36));
+      sh.position.set(0,-len+.1,.3); sh.castShadow=true; g.add(sh);
+    } else {
+      const hand=new THREE.Mesh(new THREE.SphereGeometry(.36,9,7),mat(skin));
+      hand.position.y=-len-.15; g.add(hand);
+    }
+    return g;
+  }
+  bParts.armL=limb(-1.42,2.62,.4,2.75,shirt,false);
+  bParts.armR=limb( 1.42,2.62,.4,2.75,shirt,false);
+  bParts.legL=limb(-.55,.15,.5,3.0,pant,true);
+  bParts.legR=limb( .55,.15,.5,3.0,pant,true);
+  // naam ka chhota label
+  const c=document.createElement('canvas'); c.width=256; c.height=96;
+  const g2=c.getContext('2d');
+  g2.beginPath(); g2.roundRect(38,10,180,70,35);
+  g2.fillStyle='rgba(20,83,45,.92)'; g2.fill();
+  g2.fillStyle='#fff'; g2.font='800 44px "Noto Sans Devanagari","Mangal",sans-serif';
+  g2.textAlign='center'; g2.textBaseline='middle'; g2.fillText('भोला',128,48);
+  const tex=new THREE.CanvasTexture(c); tex.colorSpace=THREE.SRGBColorSpace;
+  const nameSp=new THREE.Sprite(new THREE.SpriteMaterial({map:tex,transparent:true,depthTest:false}));
+  nameSp.scale.set(9,3.4,1); nameSp.position.y=10.4; nameSp.renderOrder=11;
+  bhola.add(nameSp);
+  bhola.visible=false;
+  scene.add(bhola);
+}
+
+// ---------- game state ----------
+const game={on:false, x:.700, y:.610, z:0, vy:0, heading:2.6, camYaw:2.6+Math.PI,
+  camPitch:.42, camDist:34, walkPh:0, speedNow:0, grounded:true, swimming:false,
+  joyX:0, joyY:0, runBtn:false, keys:{}, district:-1};
+function playerGroundY(){ return heightAt(game.x,game.y); }
+function placeBhola(){
+  const gy=playerGroundY();
+  game.z=gy;
+  bhola.position.set(wx(game.x),gy,wz(game.y));
+  bhola.rotation.y=game.heading;
+}
+function nearestDistrict(){
+  let best=0,bd=1e9;
+  DIST.forEach((d,i)=>{
+    const dd=Math.hypot((game.x-d[1])*W,(game.y-d[2])*H);
+    if(dd<bd){bd=dd;best=i;}
+  });
+  return best;
+}
+const bannerEl=document.getElementById('districtBanner');
+function updateBanner(){
+  const i=nearestDistrict();
+  if(i===game.district) return;
+  game.district=i;
+  const d=DIST[i];
+  bannerEl.innerHTML='📍 आप <b>'+d[0]+'</b> जिले में हैं ('+d[3]+' संभाग)<br><small>'+d[4]+'</small>';
+  bannerEl.style.borderColor=DIVCSS[d[3]];
+}
+// mini-map
+const mini=document.getElementById('minimap'), miniG=mini.getContext('2d');
+function drawMinimap(){
+  const w=mini.width,h=mini.height;
+  miniG.clearRect(0,0,w,h);
+  miniG.beginPath();
+  OUTLINE.forEach((p,i)=> i? miniG.lineTo(p[0]*w,(1-p[1])*h) : miniG.moveTo(p[0]*w,(1-p[1])*h));
+  miniG.closePath();
+  miniG.fillStyle='rgba(187,247,208,.92)'; miniG.fill();
+  miniG.strokeStyle='#15803d'; miniG.lineWidth=2; miniG.stroke();
+  DIST.forEach(d=>{
+    miniG.beginPath(); miniG.arc(d[1]*w,(1-d[2])*h,2.1,0,7);
+    miniG.fillStyle=DIVCSS[d[3]]; miniG.fill();
+  });
+  miniG.beginPath(); miniG.arc(game.x*w,(1-game.y)*h,5,0,7);
+  miniG.fillStyle='#dc2626'; miniG.fill();
+  miniG.lineWidth=2.4; miniG.strokeStyle='#fff'; miniG.stroke();
+  miniG.fillStyle='#14532d'; miniG.font='800 13px sans-serif';
+  miniG.fillText('उ ↑',6,16);
+}
+function setMode(on){
+  game.on=on;
+  document.body.classList.toggle('gameOn',on);
+  document.getElementById('modeMap').classList.toggle('active',!on);
+  document.getElementById('modeGame').classList.toggle('active',on);
+  controls.enabled=!on; controls.autoRotate=false; fly=null;
+  bhola.visible=on;
+  if(on){
+    game.district=-1; placeBhola(); updateBanner(); drawMinimap();
+    document.getElementById('info').classList.remove('show');
+  } else {
+    flyTo(HOME_POS,HOME_TGT,1400);
+  }
+}
+document.getElementById('modeMap').onclick=()=>setMode(false);
+document.getElementById('modeGame').onclick=()=>setMode(true);
+
+// ---------- joystick ----------
+{
+  const base=document.getElementById('joyBase'), knob=document.getElementById('joyKnob');
+  let joyId=null;
+  function setKnob(dx,dy){ knob.style.transform='translate(calc(-50% + '+dx+'px),calc(-50% + '+dy+'px))'; }
+  function joyMove(e){
+    const r=base.getBoundingClientRect();
+    let dx=e.clientX-(r.left+r.width/2), dy=e.clientY-(r.top+r.height/2);
+    const len=Math.hypot(dx,dy), max=r.width/2-8;
+    if(len>max){ dx*=max/len; dy*=max/len; }
+    setKnob(dx,dy);
+    game.joyX=dx/max; game.joyY=dy/max;
+  }
+  base.addEventListener('pointerdown',e=>{ joyId=e.pointerId;
+    base.setPointerCapture(e.pointerId); joyMove(e); e.stopPropagation(); });
+  base.addEventListener('pointermove',e=>{ if(e.pointerId===joyId) joyMove(e); });
+  const end=e=>{ if(e.pointerId===joyId){ joyId=null; game.joyX=game.joyY=0; setKnob(0,0); } };
+  base.addEventListener('pointerup',end); base.addEventListener('pointercancel',end);
+  const jumpBtn=document.getElementById('jumpBtn'), runBtn=document.getElementById('runBtn');
+  jumpBtn.addEventListener('pointerdown',e=>{ e.stopPropagation(); doJump(); });
+  runBtn.addEventListener('pointerdown',e=>{ e.stopPropagation();
+    game.runBtn=!game.runBtn; runBtn.classList.toggle('on',game.runBtn); });
+}
+function doJump(){
+  if(game.on && game.grounded && !game.swimming){ game.vy=23; game.grounded=false; }
+}
+addEventListener('keydown',e=>{
+  game.keys[e.key.toLowerCase()]=true;
+  if(e.key===' '){ doJump(); e.preventDefault(); }
+});
+addEventListener('keyup',e=>game.keys[e.key.toLowerCase()]=false);
+
+// camera ghumana: ungli kheecho, pinch zoom (game mode)
+{
+  const ptrs=new Map(); let lastPinch=0;
+  const el=renderer.domElement;
+  el.addEventListener('pointerdown',e=>{ if(game.on) ptrs.set(e.pointerId,[e.clientX,e.clientY]); });
+  el.addEventListener('pointermove',e=>{
+    if(!game.on||!ptrs.has(e.pointerId)) return;
+    const prev=ptrs.get(e.pointerId);
+    ptrs.set(e.pointerId,[e.clientX,e.clientY]);
+    if(ptrs.size===1){
+      game.camYaw-=(e.clientX-prev[0])*.006;
+      game.camPitch=Math.max(.08,Math.min(1.25,game.camPitch+(e.clientY-prev[1])*.005));
+    } else if(ptrs.size===2){
+      const pts=[...ptrs.values()];
+      const d=Math.hypot(pts[0][0]-pts[1][0],pts[0][1]-pts[1][1]);
+      if(lastPinch) game.camDist=Math.max(15,Math.min(85,game.camDist*lastPinch/d));
+      lastPinch=d;
+    }
+  });
+  const clear=e=>{ ptrs.delete(e.pointerId); if(ptrs.size<2) lastPinch=0; };
+  el.addEventListener('pointerup',clear); el.addEventListener('pointercancel',clear);
+  el.addEventListener('wheel',e=>{ if(game.on)
+    game.camDist=Math.max(15,Math.min(85,game.camDist*(e.deltaY>0?1.1:.9))); },{passive:true});
+}
+
+function updateGame(dt,t){
+  // photo wali jagahen ki animation (dono mode me)
+  swans.forEach(s=>{
+    const a=t*.14+s.ph;
+    s.g.position.set(s.cx+Math.cos(a)*s.r,1.35+Math.sin(t*1.6+s.ph)*.22,s.cz+Math.sin(a)*s.r*.62);
+    s.g.rotation.y=-a+(Math.cos(a)>0?0:0)+Math.PI;
+    s.g.rotation.z=Math.sin(t*1.3+s.ph)*.05;
+  });
+  fishes.forEach(f=>{
+    const a=t*f.sp+f.ph;
+    f.f.position.set(f.cx+Math.cos(a)*f.r,.75,f.cz+Math.sin(a)*f.r*.6);
+    f.f.rotation.y=-a;
+  });
+  cars.forEach(c=>{
+    const k=(Math.sin(t*.07+c.ph*7)+1)/2;
+    const p=c.path, seg=Math.min(p.length-2,Math.floor(k*(p.length-1)));
+    const lt=k*(p.length-1)-seg;
+    const x=p[seg][0]+(p[seg+1][0]-p[seg][0])*lt;
+    const y=p[seg][1]+(p[seg+1][1]-p[seg][1])*lt;
+    const dir=Math.cos(t*.07+c.ph*7)>=0?1:-1;
+    c.g.position.set(wx(x),heightAt(x,y)+.9,wz(y));
+    c.g.rotation.y=Math.atan2(-(p[seg+1][1]-p[seg][1])*H*dir,(p[seg+1][0]-p[seg][0])*W*dir)+Math.PI/2;
+  });
+  if(!game.on) return;
+  // input: joystick + keyboard
+  let ix=game.joyX, iy=game.joyY;
+  const k=game.keys;
+  if(k['w']||k['arrowup']) iy-=1;
+  if(k['s']||k['arrowdown']) iy+=1;
+  if(k['a']||k['arrowleft']) ix-=1;
+  if(k['d']||k['arrowright']) ix+=1;
+  const mag=Math.min(1,Math.hypot(ix,iy));
+  const running=game.runBtn||k['shift']||mag>.92;
+  // camera ke hisab se disha
+  const fwd=new THREE.Vector3(-Math.sin(game.camYaw),0,-Math.cos(game.camYaw));
+  const right=new THREE.Vector3(-fwd.z,0,fwd.x);
+  const move=new THREE.Vector3()
+    .addScaledVector(fwd,-iy).addScaledVector(right,ix);
+  const moving=mag>.12;
+  if(moving){
+    move.normalize();
+    const targetHeading=Math.atan2(move.x,move.z);
+    let dh=targetHeading-game.heading;
+    while(dh>Math.PI)dh-=Math.PI*2; while(dh<-Math.PI)dh+=Math.PI*2;
+    game.heading+=dh*Math.min(1,dt*11);
+  }
+  const gy0=playerGroundY();
+  game.swimming = gy0<1.05 || (distRivers(game.x,game.y)<.009 && gy0<3.2);
+  let speed=(running?52:27)*mag;
+  if(game.swimming) speed*=.45;
+  game.speedNow+= ((moving?speed:0)-game.speedNow)*Math.min(1,dt*7);
+  if(moving && game.speedNow>.5){
+    const vx=Math.sin(game.heading)*game.speedNow*dt;
+    const vz=Math.cos(game.heading)*game.speedNow*dt;
+    let nx=game.x+vx/W, ny=game.y-vz/H;
+    // naksha ke kinare se bahar nahi
+    if(inPoly(nx,ny)||distOutline(nx,ny)<.014){
+      // tez dhalan / pahad ki deewar par ruke
+      const nh=heightAt(nx,ny);
+      if(!(nh-gy0>4.2 && game.grounded)){
+        // building/ped se takraav
+        let blocked=false;
+        for(const c of colliders){
+          if(Math.hypot(wx(nx)-c.x,wz(ny)-c.z)<c.r){ blocked=true; break; }
+        }
+        if(!blocked){ game.x=nx; game.y=ny; }
+      }
+    }
+  }
+  // unchai: zameen + kood
+  const gy=playerGroundY();
+  if(!game.grounded){
+    game.vy-=58*dt;
+    game.z+=game.vy*dt;
+    if(game.z<=gy){ game.z=gy; game.vy=0; game.grounded=true; }
+  } else {
+    game.z+=(gy-game.z)*Math.min(1,dt*14);
+  }
+  const swimY=game.swimming? Math.max(game.z,0.1)-2.6 : game.z;
+  bhola.position.set(wx(game.x),swimY,wz(game.y));
+  bhola.rotation.y=game.heading;
+  // walk / swim / saans animation
+  const sp=game.speedNow;
+  if(game.swimming && sp>1){
+    game.walkPh+=dt*6;
+    bParts.armL.rotation.x=Math.sin(game.walkPh)*2.4;
+    bParts.armR.rotation.x=Math.sin(game.walkPh+Math.PI)*2.4;
+    bParts.legL.rotation.x=Math.sin(game.walkPh*1.6)*.7;
+    bParts.legR.rotation.x=Math.sin(game.walkPh*1.6+Math.PI)*.7;
+    bParts.hips.rotation.x=.5;
+  } else if(sp>1){
+    game.walkPh+=dt*(4.5+sp*.22);
+    const swing=Math.sin(game.walkPh)*Math.min(1,sp/30)*1.05;
+    bParts.armL.rotation.x=swing; bParts.armR.rotation.x=-swing;
+    bParts.legL.rotation.x=-swing*1.15; bParts.legR.rotation.x=swing*1.15;
+    bParts.hips.position.y=3.1+Math.abs(Math.sin(game.walkPh))*.42;
+    bParts.hips.rotation.x=running?.16:.06;
+  } else {
+    const br=Math.sin(t*2.1)*.05;               // saans jaisi halchal
+    bParts.armL.rotation.x=br; bParts.armR.rotation.x=-br;
+    bParts.legL.rotation.x=bParts.legR.rotation.x=0;
+    bParts.hips.position.y=3.1+Math.sin(t*2.1)*.09;
+    bParts.hips.rotation.x=0;
+    bParts.head.rotation.y=Math.sin(t*.6)*.22;
+  }
+  if(!game.grounded){
+    bParts.legL.rotation.x=-.7; bParts.legR.rotation.x=.55;
+    bParts.armL.rotation.x=-2.5; bParts.armR.rotation.x=-2.5;
+  }
+  // third-person camera peeche-peeche
+  const target=new THREE.Vector3(bhola.position.x,swimY+7.5,bhola.position.z);
+  const camPos=new THREE.Vector3(
+    target.x+Math.sin(game.camYaw)*Math.cos(game.camPitch)*game.camDist,
+    target.y+Math.sin(game.camPitch)*game.camDist,
+    target.z+Math.cos(game.camYaw)*Math.cos(game.camPitch)*game.camDist);
+  const camGround=heightAt(camPos.x/W+.5,.5-camPos.z/H)+3;
+  if(camPos.y<camGround) camPos.y=camGround;
+  camera.position.lerp(camPos,Math.min(1,dt*6));
+  camera.lookAt(target);
+  updateBanner();
+  drawMinimap();
+}
+
 // ---------- animation ----------
 const clock=new THREE.Clock();
+let lastFrame=performance.now();
 const seaPos=seaGeo.attributes.position;
 function animate(){
   requestAnimationFrame(animate);
   const t=clock.getElapsedTime();
+  const nowMs=performance.now();
+  const dt=Math.min(.05,(nowMs-lastFrame)/1000); lastFrame=nowMs;
+  updateGame(dt,t);
   if(fly){
     let k=Math.min(1,(performance.now()-fly.t0)/fly.dur);
     k=k<.5?4*k*k*k:1-Math.pow(-2*k+2,3)/2;
@@ -1244,7 +1791,7 @@ function animate(){
   const sakti=DIST[13][5];
   if(sakti) sakti.scale.setScalar(1+Math.sin(t*3.2)*.18);
   updateScaleBar();
-  controls.update();
+  if(!game.on) controls.update();
   renderer.render(scene,camera);
 }
 animate();
