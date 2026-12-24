@@ -1,0 +1,551 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>🎮 3D छत्तीसगढ़ — Game जैसा घूमें</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%;overflow:hidden;font-family:"Noto Sans Devanagari","Mangal",system-ui,sans-serif;background:#87ceeb}
+  #scene{position:fixed;inset:0;touch-action:none}
+  #hud{position:fixed;top:0;left:0;right:0;padding:10px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;pointer-events:none;z-index:5}
+  #hud>*{pointer-events:auto}
+  .title{background:rgba(124,45,18,.92);color:#fff;font-weight:800;font-size:19px;padding:10px 16px;border-radius:14px;box-shadow:0 4px 14px rgba(0,0,0,.3)}
+  select{font-size:17px;font-weight:700;padding:11px 12px;border-radius:14px;border:3px solid #b45309;background:#fff8ec;color:#7c2d12;max-width:52vw}
+  .btn{font-size:16px;font-weight:800;padding:11px 14px;border-radius:14px;border:0;background:linear-gradient(90deg,#2563eb,#059669);color:#fff;cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,.3);text-decoration:none}
+  #hint{position:fixed;left:10px;bottom:10px;z-index:5;background:rgba(0,0,0,.55);color:#fff;font-size:14px;line-height:1.55;padding:9px 13px;border-radius:12px;max-width:78vw}
+  #info{position:fixed;left:50%;transform:translateX(-50%) translateY(140%);bottom:14px;z-index:6;width:min(520px,94vw);background:#fff8ec;border:3px solid #b45309;border-radius:18px;padding:16px 18px;box-shadow:0 12px 34px rgba(0,0,0,.4);transition:transform .45s cubic-bezier(.2,.9,.3,1.2)}
+  #info.show{transform:translateX(-50%) translateY(0)}
+  #info h2{font-size:26px;color:#7c2d12}
+  #info .div{display:inline-block;color:#fff;font-weight:800;font-size:14px;padding:3px 12px;border-radius:99px;margin:6px 0}
+  #info p{font-size:17px;line-height:1.65;color:#292524}
+  #infoClose{position:absolute;top:8px;right:12px;border:0;background:none;font-size:26px;cursor:pointer;color:#7c2d12}
+  #loading{position:fixed;inset:0;z-index:10;background:linear-gradient(180deg,#7dd3fc,#dcfce7);display:flex;flex-direction:column;gap:14px;align-items:center;justify-content:center;font-size:22px;font-weight:800;color:#14532d;text-align:center;padding:20px}
+  .spin{width:54px;height:54px;border:7px solid #bbf7d0;border-top-color:#16a34a;border-radius:50%;animation:sp 0.9s linear infinite}
+  @keyframes sp{to{transform:rotate(360deg)}}
+</style>
+<script type="importmap">
+{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}
+</script>
+</head>
+<body>
+<div id="loading"><div class="spin"></div>🌳 3D छत्तीसगढ़ बन रहा है…<br><small style="font-size:16px;font-weight:600">जंगल, पहाड़, नदियाँ और जानवर तैयार हो रहे हैं</small></div>
+<div id="scene"></div>
+<div id="hud">
+  <div class="title">🎮 3D छत्तीसगढ़</div>
+  <select id="districtSel"><option value="">📍 जिला चुनिए — वहाँ उड़कर जाएँ</option></select>
+  <button class="btn" id="homeBtn">🏠 पूरा नक्शा</button>
+  <a class="btn" href="index.html">← क्विज़ ऐप</a>
+</div>
+<div id="hint">👆 एक उंगली / माउस खींचो = घुमाओ<br>🤏 दो उंगली / पहिया = zoom करो<br>📍 किसी जिले के नाम पर tap करो = वहाँ जाओ</div>
+<div id="info"><button id="infoClose">✕</button><h2 id="infoName"></h2><span class="div" id="infoDiv"></span><p id="infoText"></p></div>
+
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+// ---------- data: name, x (purab), y (uttar), sambhag, exam fact ----------
+const DIVCOL = {"सरगुजा":0xf59e0b,"बिलासपुर":0x2563eb,"दुर्ग":0x059669,"रायपुर":0xdb2777,"बस्तर":0x7c3aed};
+const DIVCSS = {"सरगुजा":"#f59e0b","बिलासपुर":"#2563eb","दुर्ग":"#059669","रायपुर":"#db2777","बस्तर":"#7c3aed"};
+const DIST = [
+["मनेंद्रगढ़",.44,.93,"सरगुजा","32वाँ जिला, 9 सितंबर 2022 को बना। कोयला क्षेत्र के लिए जाना जाता है।"],
+["कोरिया",.54,.89,"सरगुजा","मुख्यालय बैकुंठपुर है। कर्क रेखा और IST रेखा यहीं एक-दूसरे को काटती हैं।"],
+["सूरजपुर",.63,.90,"सरगुजा","तमोर पिंगला अभ्यारण्य, राज्य का सबसे बड़ा अभ्यारण्य, यहीं है।"],
+["बलरामपुर",.76,.90,"सरगुजा","राज्य का सबसे उत्तरी जिला। गौरलाटा (1225 मी), राज्य की सबसे ऊँची चोटी, सामरी पाट में है।"],
+["सरगुजा",.68,.81,"सरगुजा","मुख्यालय अंबिकापुर, संभाग का सबसे ठंडा स्थान। मैनपाट को छत्तीसगढ़ का शिमला कहते हैं।"],
+["जशपुर",.82,.79,"सरगुजा","राज्य का सबसे पूर्वी जिला। ईब और कन्हार नदियों का उद्गम यहीं से है।"],
+["गौरेला-पेंड्रा",.47,.80,"बिलासपुर","28वाँ जिला (2020)। अमरकंटक के पास, नर्मदा और सोन नदी का क्षेत्र।"],
+["कोरबा",.60,.74,"बिलासपुर","ऊर्जा राजधानी — कोयला और ताप विद्युत। BALCO एल्युमिनियम संयंत्र यहीं है।"],
+["रायगढ़",.76,.70,"बिलासपुर","केलो नदी किनारे स्थित। जिंदल इस्पात और मोहन जूट मिल के लिए प्रसिद्ध।"],
+["मुंगेली",.44,.71,"बिलासपुर","मनियारी नदी किनारे। अचानकमार अभ्यारण्य का भाग यहाँ भी आता है।"],
+["बिलासपुर",.52,.67,"बिलासपुर","न्यायधानी — छत्तीसगढ़ उच्च न्यायालय यहीं है। अरपा नदी किनारे, संभाग का सबसे पुराना जिला (1861)।"],
+["कबीरधाम",.36,.65,"दुर्ग","मुख्यालय कवर्धा। भोरमदेव मंदिर, जिसे छत्तीसगढ़ का खजुराहो कहते हैं, यहीं है।"],
+["जांजगीर-चाम्पा",.62,.64,"बिलासपुर","सबसे अधिक सिंचित जिला (89%)। शिवरी नारायण संगम (महानदी-शिवनाथ-जोंक) यहीं है।"],
+["सक्ती",.71,.63,"बिलासपुर","33वाँ और सबसे नया जिला, 9 सितंबर 2022 को बना। क्षेत्रफल में राज्य का सबसे छोटा जिला।"],
+["सारंगढ़-बिलाईगढ़",.73,.58,"बिलासपुर","30वाँ जिला (2022)। गोमरदा अभ्यारण्य यहीं है।"],
+["बेमेतरा",.42,.60,"दुर्ग","धान उत्पादन के लिए प्रसिद्ध मैदानी जिला।"],
+["खैरागढ़",.32,.57,"दुर्ग","31वाँ जिला (2022)। इंदिरा कला संगीत विश्वविद्यालय यहीं है।"],
+["बलौदाबाजार",.56,.58,"रायपुर","सीमेंट उद्योग का केंद्र। बारनवापारा अभ्यारण्य यहीं है।"],
+["रायपुर",.48,.54,"रायपुर","राजधानी, सबसे अधिक जनसंख्या वाला जिला। खारुन नदी किनारे स्थित है।"],
+["महासमुंद",.62,.52,"रायपुर","महानदी किनारे। सिरपुर के लक्ष्मण मंदिर के लिए प्रसिद्ध।"],
+["राजनांदगाँव",.32,.48,"दुर्ग","शिवनाथ नदी किनारे। संस्कारधानी कहलाता है।"],
+["दुर्ग",.42,.50,"दुर्ग","भिलाई इस्पात संयंत्र (SAIL) यहीं है, सोवियत संघ के सहयोग से बना था।"],
+["धमतरी",.52,.44,"रायपुर","महानदी का उद्गम सिहावा पहाड़ी और गंगरेल बांध (रविशंकर सागर) यहीं है।"],
+["गरियाबंद",.61,.44,"रायपुर","उदन्ती अभ्यारण्य — वनभैंसा और मोर सबसे अधिक यहीं पाए जाते हैं।"],
+["मोहला-मानपुर",.32,.40,"दुर्ग","29वाँ जिला (2022)। महाराष्ट्र सीमा से लगा वन क्षेत्र।"],
+["बालोद",.41,.42,"दुर्ग","तांदुला बांध और तांदुला नदी के लिए जाना जाता है।"],
+["कांकेर",.42,.34,"बस्तर","दूध नदी पर मलाजकुंडम जलप्रपात और गढ़िया पहाड़ मेला प्रसिद्ध है।"],
+["कोंडागाँव",.53,.30,"बस्तर","ढोकरा कला और बस्तर की हस्तकला के लिए प्रसिद्ध।"],
+["नारायणपुर",.42,.25,"बस्तर","अबूझमाड़ क्षेत्र — राज्य की सबसे अधिक वर्षा (187 सेमी) यहीं होती है।"],
+["बस्तर",.54,.21,"बस्तर","मुख्यालय जगदलपुर। चित्रकोट जलप्रपात, भारत का नियाग्रा, इंद्रावती नदी पर है।"],
+["बीजापुर",.38,.15,"बस्तर","क्षेत्रफल में राज्य का सबसे बड़ा जिला। इंद्रावती टाइगर रिजर्व यहीं है।"],
+["दंतेवाड़ा",.48,.14,"बस्तर","बैलाडीला की पहाड़ियों से लौह अयस्क निकलता है। दंतेश्वरी मंदिर प्रसिद्ध है।"],
+["सुकमा",.44,.06,"बस्तर","राज्य का सबसे दक्षिणी जिला। टिन अयस्क के लिए प्रसिद्ध, शबरी नदी बहती है।"]
+];
+// state outline (x purab, y uttar), asli lambi aakriti jaisa
+const OUTLINE = [[.40,.985],[.46,.97],[.50,.935],[.56,.96],[.64,.975],[.74,.96],[.83,.93],[.88,.88],[.855,.83],[.905,.785],[.875,.73],[.825,.70],[.845,.65],[.80,.60],[.72,.58],[.685,.54],[.625,.515],[.605,.46],[.565,.395],[.585,.335],[.545,.275],[.525,.20],[.485,.115],[.425,.045],[.365,.025],[.33,.075],[.30,.155],[.275,.235],[.295,.315],[.255,.395],[.235,.475],[.275,.535],[.255,.595],[.295,.655],[.335,.715],[.375,.775],[.395,.845],[.375,.915]];
+
+const W = 110, H = 165; // world size
+const wx = x => (x - .5) * W;
+const wz = y => -((y - .5) * H);
+function inPoly(x, y){
+  let inside = false;
+  for(let i=0,j=OUTLINE.length-1;i<OUTLINE.length;j=i++){
+    const xi=OUTLINE[i][0], yi=OUTLINE[i][1], xj=OUTLINE[j][0], yj=OUTLINE[j][1];
+    if(((yi>y)!==(yj>y)) && (x < (xj-xi)*(y-yi)/(yj-yi)+xi)) inside = !inside;
+  }
+  return inside;
+}
+function hillH(x, y){
+  const g=(cx,cy,s,a)=>a*Math.exp(-((x-cx)**2+(y-cy)**2)/s);
+  let h = g(.72,.90,.012,7)+g(.55,.93,.010,5)+g(.85,.80,.008,5)      // uttar pahad
+        + g(.42,.18,.016,6)+g(.52,.10,.012,5)+g(.36,.30,.010,4)      // dakshin Dandakaranya
+        + g(.30,.55,.008,4)+g(.36,.72,.008,3.5)                      // paschim Maikal
+        + g(.68,.72,.006,2.5);
+  return h;
+}
+const groundY = (x,y) => hillH(x,y);
+
+// ---------- renderer / scene ----------
+const renderer = new THREE.WebGLRenderer({antialias:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setSize(innerWidth, innerHeight);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+document.getElementById('scene').appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x87ceeb);
+scene.fog = new THREE.Fog(0xaedcff, 260, 520);
+
+const camera = new THREE.PerspectiveCamera(50, innerWidth/innerHeight, .1, 1000);
+const HOME_POS = new THREE.Vector3(0, 120, 165), HOME_TGT = new THREE.Vector3(0, 0, -6);
+camera.position.copy(HOME_POS);
+
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.target.copy(HOME_TGT);
+controls.enableDamping = true; controls.dampingFactor = .06;
+controls.minDistance = 12; controls.maxDistance = 320;
+controls.maxPolarAngle = Math.PI * .49;
+
+scene.add(new THREE.HemisphereLight(0xcfe8ff, 0x8a7a52, 1.05));
+const sun = new THREE.DirectionalLight(0xfff2d8, 2.1);
+sun.position.set(90, 140, 60); sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+sun.shadow.camera.left=-110; sun.shadow.camera.right=110;
+sun.shadow.camera.top=130; sun.shadow.camera.bottom=-130;
+sun.shadow.camera.far=420;
+scene.add(sun);
+
+// ---------- terrain texture (canvas) ----------
+function terrainTexture(){
+  const c = document.createElement('canvas'); c.width=1024; c.height=1536;
+  const g = c.getContext('2d');
+  const px = x => x*1024, py = y => (1-y)*1536;
+  g.beginPath();
+  OUTLINE.forEach((p,i)=> i? g.lineTo(px(p[0]),py(p[1])) : g.moveTo(px(p[0]),py(p[1])));
+  g.closePath();
+  const grad = g.createLinearGradient(0,0,0,1536);
+  grad.addColorStop(0,'#e8a558'); grad.addColorStop(.28,'#c9c46a');
+  grad.addColorStop(.48,'#8fce62'); grad.addColorStop(.68,'#4da653');
+  grad.addColorStop(1,'#1e7a3c');
+  g.fillStyle = grad; g.fill();
+  g.save(); g.clip();
+  // khet ke tukde (beech maidan)
+  const cols=['#a8d94e','#7fc24a','#d9c84e','#95cc55','#c2d94e'];
+  for(let i=0;i<900;i++){
+    const x=.28+Math.random()*.5, y=.40+Math.random()*.30;
+    if(!inPoly(x,y)) continue;
+    g.fillStyle = cols[i%cols.length]; g.globalAlpha=.55;
+    g.fillRect(px(x), py(y), 14+Math.random()*30, 10+Math.random()*22);
+  }
+  g.globalAlpha=1;
+  // jangal ke dhabbe
+  for(let i=0;i<2600;i++){
+    const x=Math.random(), y=Math.random();
+    if(!inPoly(x,y)) continue;
+    const jungle = y<.36 || y>.76;
+    if(!jungle && Math.random()<.8) continue;
+    g.fillStyle = y<.36 ? 'rgba(18,90,40,.5)' : 'rgba(90,110,40,.45)';
+    g.beginPath(); g.arc(px(x),py(y),3+Math.random()*8,0,7); g.fill();
+  }
+  g.restore();
+  g.lineWidth=7; g.strokeStyle='#7c4a21'; g.stroke();
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+  return t;
+}
+
+// extruded base (side walls)
+{
+  const shape = new THREE.Shape();
+  OUTLINE.forEach((p,i)=>{ const X=wx(p[0]), Y=(p[1]-.5)*H; i? shape.lineTo(X,Y) : shape.moveTo(X,Y); });
+  const geo = new THREE.ExtrudeGeometry(shape, {depth:5, bevelEnabled:true, bevelThickness:1.2, bevelSize:1.2, bevelSegments:1});
+  const base = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({color:0x9a6228, roughness:1}));
+  base.rotation.x = -Math.PI/2; base.position.y = -5.4;
+  base.receiveShadow = true;
+  scene.add(base);
+}
+// top terrain with hills
+{
+  const geo = new THREE.PlaneGeometry(W, H, 120, 180);
+  const pos = geo.attributes.position;
+  for(let i=0;i<pos.count;i++){
+    const X=pos.getX(i), Y=pos.getY(i);
+    const x=X/W+.5, y=Y/H+.5;
+    pos.setZ(i, inPoly(x,y) ? hillH(x,y) : -3);
+  }
+  geo.computeVertexNormals();
+  const mat = new THREE.MeshStandardMaterial({map:terrainTexture(), transparent:true, alphaTest:.45, roughness:1});
+  const ground = new THREE.Mesh(geo, mat);
+  ground.rotation.x = -Math.PI/2; ground.receiveShadow = true;
+  scene.add(ground);
+}
+// aas-paas ki zameen / paani jaisa base
+{
+  const sea = new THREE.Mesh(new THREE.CircleGeometry(340, 48),
+    new THREE.MeshStandardMaterial({color:0x9fd4a8, roughness:1}));
+  sea.rotation.x = -Math.PI/2; sea.position.y = -6.4; sea.receiveShadow = true;
+  scene.add(sea);
+}
+
+// ---------- ped (instanced jangal) ----------
+{
+  const N = 4200;
+  const trunk = new THREE.InstancedMesh(new THREE.CylinderGeometry(.16,.24,1.4,5),
+    new THREE.MeshStandardMaterial({color:0x6b4423, roughness:1}), N);
+  const crown = new THREE.InstancedMesh(new THREE.ConeGeometry(1.15,3.4,7),
+    new THREE.MeshStandardMaterial({color:0xffffff, roughness:1}), N);
+  const m = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), v = new THREE.Vector3();
+  const col = new THREE.Color(); let placed = 0, guard = 0;
+  while(placed < N && guard++ < N*30){
+    const x = Math.random(), y = Math.random();
+    if(!inPoly(x,y)) continue;
+    const jungle = y<.38 || y>.74 || x<.34;
+    if(!jungle && Math.random()<.86) continue;              // maidan me kam ped
+    if(DIST.some(d=>Math.hypot(d[1]-x,d[2]-y)<.018)) continue; // label ke paas saaf
+    const sc = .8 + Math.random()*1.15, gy = groundY(x,y);
+    q.setFromAxisAngle(v.set(0,1,0), Math.random()*Math.PI*2);
+    m.compose(new THREE.Vector3(wx(x), gy+.7*sc, wz(y)), q, s.set(sc,sc,sc));
+    trunk.setMatrixAt(placed, m);
+    m.compose(new THREE.Vector3(wx(x), gy+(1.4+1.7)*sc, wz(y)), q, s.set(sc,sc,sc));
+    crown.setMatrixAt(placed, m);
+    crown.setColorAt(placed, col.setHSL(.30+Math.random()*.06, .62, .24+Math.random()*.16));
+    placed++;
+  }
+  trunk.count = crown.count = placed;
+  crown.castShadow = true;
+  scene.add(trunk, crown);
+}
+
+// ---------- pahad ----------
+function mountain(x, y, r, h, color){
+  const geo = new THREE.ConeGeometry(r, h, 7);
+  const p = geo.attributes.position;
+  for(let i=0;i<p.count;i++){
+    if(p.getY(i) < h/2 - .1){
+      p.setX(i, p.getX(i)*(1+(Math.random()-.5)*.35));
+      p.setZ(i, p.getZ(i)*(1+(Math.random()-.5)*.35));
+    }
+  }
+  geo.computeVertexNormals();
+  const mesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({color, roughness:1, flatShading:true}));
+  mesh.position.set(wx(x), groundY(x,y)+h/2-1, wz(y));
+  mesh.castShadow = mesh.receiveShadow = true;
+  scene.add(mesh);
+  return mesh;
+}
+mountain(.74,.90,7,17,0xb07a45);            // Gaurlata, uttar
+mountain(.66,.87,5.5,12,0xa5713f);
+mountain(.82,.80,5,11,0x9c7a48);            // Jashpur pat
+mountain(.63,.82,4.5,9,0xb5854c);           // Mainpat
+mountain(.30,.55,6,12,0x7d8f57);            // Maikal, paschim
+mountain(.34,.68,4.5,9,0x86965c);
+mountain(.42,.20,6.5,13,0x4e7d46);          // Dandakaranya, dakshin
+mountain(.50,.12,5.5,11,0x557f47);
+mountain(.36,.32,5,10,0x5c8a4c);            // Abujhmad
+mountain(.56,.26,4,8,0x618c4e);
+
+// ---------- nadiyaan ----------
+function river(points, width, color=0x1e90e8){
+  const pts = points.map(p=>new THREE.Vector3(wx(p[0]), groundY(p[0],p[1])+.45, wz(p[1])));
+  const curve = new THREE.CatmullRomCurve3(pts);
+  const mesh = new THREE.Mesh(new THREE.TubeGeometry(curve, 64, width, 7),
+    new THREE.MeshStandardMaterial({color, roughness:.25, metalness:.1, transparent:true, opacity:.92}));
+  scene.add(mesh);
+  return mesh;
+}
+river([[.52,.44],[.55,.50],[.62,.545],[.66,.60],[.72,.625],[.80,.60],[.88,.585]], .85);          // Mahanadi
+river([[.34,.50],[.42,.525],[.52,.555],[.60,.59],[.655,.60]], .55);                               // Shivnath
+river([[.60,.74],[.62,.68],[.65,.615]], .5);                                                      // Hasdeo
+river([[.47,.36],[.52,.44],[.545,.50]], .42);                                                     // Pairi
+river([[.80,.72],[.76,.66],[.74,.615]], .42);                                                     // Mand/Kelo
+river([[.86,.82],[.80,.74],[.76,.665]], .4);                                                      // Ib taraf
+river([[.62,.16],[.56,.19],[.52,.155],[.47,.115],[.40,.085]], .8, 0x1593c9);                      // Indravati
+river([[.55,.90],[.60,.84],[.64,.78]], .42);                                                      // Rihand
+river([[.44,.06],[.42,.035]], .5, 0x1593c9);                                                      // Shabri
+// Chitrakoot jalprapat (animated safed paani)
+const fallMat = new THREE.MeshStandardMaterial({color:0xeaf7ff, transparent:true, opacity:.85, roughness:.15, side:THREE.DoubleSide});
+const fall = new THREE.Mesh(new THREE.PlaneGeometry(5.5, 7, 1, 8), fallMat);
+fall.position.set(wx(.535), groundY(.535,.175)+2.6, wz(.175));
+fall.rotation.y = .5;
+scene.add(fall);
+const fallFoam = new THREE.Mesh(new THREE.CircleGeometry(3.4, 20),
+  new THREE.MeshStandardMaterial({color:0xffffff, transparent:true, opacity:.8}));
+fallFoam.rotation.x = -Math.PI/2;
+fallFoam.position.set(wx(.53), groundY(.53,.165)+.6, wz(.165));
+scene.add(fallFoam);
+
+// ---------- buildings / shahar ----------
+function city(cx, cy, n, spread, maxH, palette){
+  const geo = new THREE.BoxGeometry(1,1,1);
+  const inst = new THREE.InstancedMesh(geo, new THREE.MeshStandardMaterial({roughness:.85}), n);
+  const m=new THREE.Matrix4(), col=new THREE.Color();
+  for(let i=0;i<n;i++){
+    const x=cx+(Math.random()-.5)*spread, y=cy+(Math.random()-.5)*spread*.8;
+    const w=1+Math.random()*1.6, h=1.6+Math.random()*maxH;
+    m.makeRotationY(Math.random()*Math.PI);
+    m.scale(new THREE.Vector3(w,h,w));
+    m.setPosition(wx(x), groundY(x,y)+h/2, wz(y));
+    inst.setMatrixAt(i,m);
+    inst.setColorAt(i, col.set(palette[i%palette.length]));
+  }
+  inst.castShadow = true;
+  scene.add(inst);
+}
+city(.48,.54,90,.045,7,[0xf5e6c8,0xe8d3ae,0xd9e6f2,0xf2c9a0]);   // Raipur
+city(.52,.67,60,.04,5.5,[0xf5e6c8,0xd9e6f2,0xe8d3ae]);          // Bilaspur
+city(.43,.50,70,.04,5,[0xdfe8ee,0xf0dfc0,0xc9d6e2]);            // Durg-Bhilai
+city(.60,.74,40,.035,4.5,[0xe8dcc8,0xd6dee6]);                  // Korba
+city(.54,.21,26,.03,3.5,[0xf2e2c4,0xe6d3ae]);                   // Jagdalpur
+// Korba power plant chimniyaan + Bhilai factory
+function chimney(x,y,h){
+  const c = new THREE.Mesh(new THREE.CylinderGeometry(.8,1.15,h,10),
+    new THREE.MeshStandardMaterial({color:0xe8e2d8, roughness:.8}));
+  c.position.set(wx(x), groundY(x,y)+h/2, wz(y)); c.castShadow=true; scene.add(c);
+  const band = new THREE.Mesh(new THREE.CylinderGeometry(.86,.9,1.6,10),
+    new THREE.MeshStandardMaterial({color:0xd63c2a}));
+  band.position.set(wx(x), groundY(x,y)+h-1, wz(y)); scene.add(band);
+}
+chimney(.615,.75,13); chimney(.63,.745,11); chimney(.60,.755,10);
+{
+  const fac = new THREE.Mesh(new THREE.BoxGeometry(9,3.4,5),
+    new THREE.MeshStandardMaterial({color:0x8fa3b0, roughness:.7, metalness:.3}));
+  fac.position.set(wx(.425), groundY(.425,.495)+1.7, wz(.495)); fac.castShadow=true; scene.add(fac);
+  chimney(.415,.49,9);
+}
+
+// ---------- janwar (low-poly, code se) ----------
+const animals = [];
+function mat(c){ return new THREE.MeshStandardMaterial({color:c, roughness:.95}); }
+function part(geo, c, x,y,z, parent, sx=1,sy=1,sz=1){
+  const m = new THREE.Mesh(geo, mat(c));
+  m.position.set(x,y,z); m.scale.set(sx,sy,sz); m.castShadow=true;
+  parent.add(m); return m;
+}
+function tiger(x,y){
+  const g = new THREE.Group();
+  part(new THREE.SphereGeometry(1.5,14,10), 0xf08a1d, 0,1.7,0, g, 1.55,.95,.9);
+  for(let i=-2;i<=2;i++) part(new THREE.BoxGeometry(.32,1.9,2.15), 0x1c1917, i*1.05,1.75,0, g);
+  const head = part(new THREE.SphereGeometry(1.05,14,10), 0xf59a2e, 2.6,2.25,0, g);
+  part(new THREE.SphereGeometry(.34,8,6), 0xf08a1d, 2.35,3.15,.6, g);
+  part(new THREE.SphereGeometry(.34,8,6), 0xf08a1d, 2.35,3.15,-.6, g);
+  part(new THREE.SphereGeometry(.42,8,6), 0xfff3e0, 3.45,1.95,0, g, 1,.8,.9);
+  [[1.5,.65],[1.5,-.65],[-1.5,.65],[-1.5,-.65]].forEach(p=>
+    part(new THREE.CylinderGeometry(.34,.3,1.7,7), 0xf08a1d, p[0],.85,p[1], g));
+  const tail = part(new THREE.CylinderGeometry(.17,.13,2.6,6), 0xf08a1d, -2.7,2.5,0, g);
+  tail.rotation.z = .8;
+  g.position.set(wx(x), groundY(x,y), wz(y)); g.rotation.y = .7;
+  scene.add(g); animals.push({g, head, base:g.position.clone(), r:4.5, sp:.16, ph:Math.random()*7});
+}
+function buffalo(x,y){
+  const g = new THREE.Group();
+  part(new THREE.SphereGeometry(1.8,14,10), 0x2b2622, 0,2.1,0, g, 1.5,1.05,1);
+  const head = part(new THREE.SphereGeometry(1.05,12,9), 0x332c27, 3.1,2.1,0, g, 1.05,.95,.9);
+  [-1,1].forEach(s=>{
+    const horn = part(new THREE.TorusGeometry(1.05,.2,7,14,Math.PI*.85), 0xd8cfc0, 3.0,2.75,s*.75, g);
+    horn.rotation.set(s>0?0:Math.PI, 0, s>0?-.5:Math.PI+.5);
+  });
+  [[1.7,.8],[1.7,-.8],[-1.7,.8],[-1.7,-.8]].forEach(p=>
+    part(new THREE.CylinderGeometry(.4,.34,2.1,7), 0x2b2622, p[0],1.05,p[1], g));
+  g.position.set(wx(x), groundY(x,y), wz(y)); g.rotation.y = -0.5;
+  scene.add(g); animals.push({g, head, base:g.position.clone(), r:3.2, sp:.10, ph:2});
+}
+function elephant(x,y){
+  const g = new THREE.Group();
+  part(new THREE.SphereGeometry(2.3,16,12), 0x8d9299, 0,3.1,0, g, 1.45,1.1,1.05);
+  const head = part(new THREE.SphereGeometry(1.55,14,10), 0x969ca3, 3.6,3.7,0, g);
+  [-1,1].forEach(s=> part(new THREE.SphereGeometry(1.25,10,8), 0x7e848b, 3.1,3.8,s*1.35, g, .35,1.05,.95));
+  for(let i=0;i<4;i++)
+    part(new THREE.CylinderGeometry(.42-i*.07,.38-i*.07,1.5,8), 0x8d9299, 4.85+i*.32, 3.1-i*.95, 0, g)
+      .rotation.z = .35;
+  [-1,1].forEach(s=>{
+    const tusk = part(new THREE.ConeGeometry(.17,1.7,7), 0xfff8e7, 4.9,2.6,s*.62, g);
+    tusk.rotation.z = 2.25;
+  });
+  [[2,1.05],[2,-1.05],[-2,1.05],[-2,-1.05]].forEach(p=>
+    part(new THREE.CylinderGeometry(.62,.55,3.1,9), 0x84898f, p[0],1.55,p[1], g));
+  g.position.set(wx(x), groundY(x,y), wz(y)); g.rotation.y = 2.4;
+  scene.add(g); animals.push({g, head, base:g.position.clone(), r:5, sp:.08, ph:4});
+}
+function deer(x,y){
+  const g = new THREE.Group();
+  part(new THREE.SphereGeometry(1.05,12,9), 0xb5773a, 0,1.75,0, g, 1.5,.9,.8);
+  const head = part(new THREE.SphereGeometry(.55,10,8), 0xc08547, 1.85,2.75,0, g, 1.15,.9,.8);
+  const neck = part(new THREE.CylinderGeometry(.3,.42,1.5,7), 0xb5773a, 1.45,2.25,0, g);
+  neck.rotation.z = -.6;
+  [-1,1].forEach(s=>{
+    const ant = part(new THREE.CylinderGeometry(.06,.09,1.25,5), 0x7a5a34, 1.7,3.7,s*.3, g);
+    ant.rotation.x = s*.45;
+  });
+  [[.95,.45],[.95,-.45],[-.95,.45],[-.95,-.45]].forEach(p=>
+    part(new THREE.CylinderGeometry(.17,.13,1.8,6), 0xa56c34, p[0],.9,p[1], g));
+  g.position.set(wx(x), groundY(x,y), wz(y)); g.rotation.y = 1.2;
+  scene.add(g); animals.push({g, head, base:g.position.clone(), r:3.6, sp:.22, ph:1});
+}
+tiger(.47,.27); tiger(.66,.84);
+buffalo(.58,.17); buffalo(.63,.47);
+elephant(.68,.80); elephant(.40,.62);
+deer(.50,.33); deer(.74,.66); deer(.45,.86);
+
+// ---------- baadal ----------
+const clouds = [];
+for(let i=0;i<16;i++){
+  const g = new THREE.Group();
+  const cm = new THREE.MeshStandardMaterial({color:0xffffff, transparent:true, opacity:.88, roughness:1});
+  for(let j=0;j<4;j++){
+    const s = new THREE.Mesh(new THREE.SphereGeometry(2.6+Math.random()*2.6,12,9), cm);
+    s.position.set(j*3.4-5, Math.random()*1.2, Math.random()*2.4-1.2);
+    s.scale.y = .55; g.add(s);
+  }
+  g.position.set((Math.random()-.5)*190, 46+Math.random()*22, (Math.random()-.5)*240);
+  scene.add(g); clouds.push(g);
+}
+
+// ---------- jila label + marker ----------
+function labelSprite(name, div){
+  const c = document.createElement('canvas'); c.width=512; c.height=128;
+  const g = c.getContext('2d');
+  g.font = '800 58px "Noto Sans Devanagari","Mangal",sans-serif';
+  const tw = Math.min(500, g.measureText(name).width + 56);
+  const x0 = (512-tw)/2;
+  g.beginPath(); g.roundRect(x0, 14, tw, 92, 46);
+  g.fillStyle = 'rgba(255,248,236,.94)'; g.fill();
+  g.lineWidth = 7; g.strokeStyle = DIVCSS[div]; g.stroke();
+  g.beginPath(); g.arc(x0+42, 60, 19, 0, 7); g.fillStyle = DIVCSS[div]; g.fill();
+  g.fillStyle = '#1c1917'; g.textAlign='center'; g.textBaseline='middle';
+  g.fillText(name, 256+22, 63, tw-92);
+  const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({map:tex, transparent:true, depthTest:false}));
+  sp.scale.set(17, 4.25, 1); sp.renderOrder = 10;
+  return sp;
+}
+const pickables = [];
+DIST.forEach((d,i)=>{
+  const [name,x,y,div] = d, gy = groundY(x,y);
+  const marker = new THREE.Mesh(new THREE.SphereGeometry(name==='सक्ती'?1.35:1.0, 16, 12),
+    new THREE.MeshStandardMaterial({color:DIVCOL[div], roughness:.35,
+      emissive:DIVCOL[div], emissiveIntensity:name==='सक्ती'?.55:.25}));
+  marker.position.set(wx(x), gy+1.6, wz(y));
+  marker.castShadow = true;
+  const pin = new THREE.Mesh(new THREE.CylinderGeometry(.13,.13,1.8,6), mat(0xffffff));
+  pin.position.set(wx(x), gy+.8, wz(y));
+  const label = labelSprite(name, div);
+  label.position.set(wx(x), gy+6.4, wz(y));
+  marker.userData.i = label.userData.i = i;
+  scene.add(marker, pin, label);
+  pickables.push(marker, label);
+  d.push(marker);
+});
+
+// ---------- UI: dropdown, info, fly-to ----------
+const sel = document.getElementById('districtSel');
+DIST.forEach((d,i)=>{
+  const o = document.createElement('option'); o.value=i;
+  o.textContent = '📍 '+d[0]+' ('+d[3]+' संभाग)';
+  sel.appendChild(o);
+});
+let fly = null;
+function flyTo(pos, tgt, dur=1900){
+  fly = {t0:performance.now(), dur,
+    p0:camera.position.clone(), p1:pos.clone(),
+    g0:controls.target.clone(), g1:tgt.clone()};
+}
+function goDistrict(i){
+  const [name,x,y,div,fact] = DIST[i];
+  const gy = groundY(x,y);
+  const target = new THREE.Vector3(wx(x), gy+2, wz(y));
+  const dir = camera.position.clone().sub(controls.target).normalize();
+  dir.y = Math.max(dir.y, .55); dir.normalize();
+  flyTo(target.clone().add(dir.multiplyScalar(42)), target);
+  document.getElementById('infoName').textContent = '📍 '+name;
+  const dv = document.getElementById('infoDiv');
+  dv.textContent = div+' संभाग'; dv.style.background = DIVCSS[div];
+  document.getElementById('infoText').textContent = fact;
+  document.getElementById('info').classList.add('show');
+  sel.value = String(i);
+}
+sel.onchange = ()=>{ if(sel.value!=='') goDistrict(+sel.value); };
+document.getElementById('homeBtn').onclick = ()=>{
+  flyTo(HOME_POS, HOME_TGT);
+  document.getElementById('info').classList.remove('show'); sel.value='';
+};
+document.getElementById('infoClose').onclick = ()=>
+  document.getElementById('info').classList.remove('show');
+
+// tap / click pe jila chuno (drag se alag pehchano)
+const ray = new THREE.Raycaster(); let downAt = null;
+renderer.domElement.addEventListener('pointerdown', e=> downAt=[e.clientX,e.clientY,performance.now()]);
+renderer.domElement.addEventListener('pointerup', e=>{
+  if(!downAt) return;
+  const moved = Math.hypot(e.clientX-downAt[0], e.clientY-downAt[1]);
+  const dt = performance.now()-downAt[2]; downAt = null;
+  if(moved > 7 || dt > 450) return;
+  const ndc = new THREE.Vector2(e.clientX/innerWidth*2-1, -(e.clientY/innerHeight)*2+1);
+  ray.setFromCamera(ndc, camera);
+  const hit = ray.intersectObjects(pickables, false)[0];
+  if(hit) goDistrict(hit.object.userData.i);
+});
+
+addEventListener('resize', ()=>{
+  camera.aspect = innerWidth/innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+});
+
+// ---------- animation ----------
+const clock = new THREE.Clock();
+function animate(){
+  requestAnimationFrame(animate);
+  const t = clock.getElapsedTime();
+  if(fly){
+    let k = Math.min(1, (performance.now()-fly.t0)/fly.dur);
+    k = k<.5 ? 4*k*k*k : 1-Math.pow(-2*k+2,3)/2;
+    camera.position.lerpVectors(fly.p0, fly.p1, k);
+    controls.target.lerpVectors(fly.g0, fly.g1, k);
+    if(k>=1) fly = null;
+  }
+  animals.forEach(a=>{
+    const ang = t*a.sp + a.ph;
+    a.g.position.x = a.base.x + Math.cos(ang)*a.r;
+    a.g.position.z = a.base.z + Math.sin(ang)*a.r;
+    a.g.position.y = a.base.y + Math.abs(Math.sin(t*3+a.ph))*.22;
+    a.g.rotation.y = -ang + Math.PI/2 + (a.sp>0?Math.PI:0);
+    if(a.head) a.head.rotation.z = Math.sin(t*1.6+a.ph)*.13;
+  });
+  clouds.forEach((c,i)=>{
+    c.position.x += .022 + i*.0012;
+    if(c.position.x > 130) c.position.x = -130;
+  });
+  fallMat.opacity = .68 + Math.sin(t*7)*.17;
+  fall.scale.y = 1 + Math.sin(t*5)*.045;
+  const sakti = DIST[13][5];
+  if(sakti) sakti.scale.setScalar(1 + Math.sin(t*3.2)*.18);
+  controls.update();
+  renderer.render(scene, camera);
+}
+animate();
+document.getElementById('loading').style.display = 'none';
+</script>
+</body>
+</html>
