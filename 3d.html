@@ -73,6 +73,20 @@
 <button class="gameBtn" id="runBtn">🏃<br>तेज़</button>
 <div id="info"><button id="infoClose">✕</button><h2 id="infoName"></h2><span class="div" id="infoDiv"></span><p id="infoText"></p></div>
 
+<script>
+// Safety: agar CDN/internet slow ho ya koi error aaye to loading par hamesha atka na rahe
+window.__cgReady=false;
+function cgLoadFail(){
+  if(window.__cgReady) return;
+  var l=document.getElementById('loading');
+  if(!l) return;
+  l.innerHTML='📶 Internet slow hai, 3D naksha load nahi ho paya.<br><small style="font-size:16px;font-weight:600">Thodi der ruk kar dobara try karo.</small><br><button onclick="location.reload()" style="font-size:19px;font-weight:800;padding:13px 30px;border:0;border-radius:14px;background:linear-gradient(90deg,#0369a1,#059669);color:#fff;cursor:pointer">🔄 Dobara try karo</button>';
+}
+setTimeout(cgLoadFail, 20000);
+window.addEventListener('error', function(e){
+  if(!window.__cgReady && e && e.message && /import|module|fetch|network/i.test(e.message)) cgLoadFail();
+}, true);
+</script>
 <script type="module">
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
@@ -217,7 +231,7 @@ function clearSpot(x,y,r){
 
 // ---------- renderer / scene / aasmaan ----------
 const renderer = new THREE.WebGLRenderer({antialias:true});
-renderer.setPixelRatio(Math.min(devicePixelRatio, 1.8));
+renderer.setPixelRatio(Math.min(devicePixelRatio, innerWidth<700 ? 1.5 : 1.8));
 renderer.setSize(innerWidth, innerHeight);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -265,7 +279,7 @@ controls.autoRotate = true; controls.autoRotateSpeed = -0.42;
 scene.add(new THREE.HemisphereLight(0xd6ecff, 0x8a7a4e, .9));
 const sun = new THREE.DirectionalLight(0xffdfae, 2.9);
 sun.position.set(320, 480, 220); sun.castShadow = true;
-sun.shadow.mapSize.set(2048, 2048);
+sun.shadow.mapSize.set(innerWidth<700 ? 1024 : 2048, innerWidth<700 ? 1024 : 2048);
 sun.shadow.camera.left=-330; sun.shadow.camera.right=330;
 sun.shadow.camera.top=480; sun.shadow.camera.bottom=-480;
 sun.shadow.camera.near=50; sun.shadow.camera.far=1400;
@@ -596,7 +610,7 @@ let treeCount=0;
       const inst=new THREE.InstancedMesh(planeGeo,
         new THREE.MeshStandardMaterial({map:tex,alphaTest:.42,side:THREE.DoubleSide,roughness:1}),
         list.length);
-      inst.customDepthMaterial=new THREE.MeshDistanceMaterial({alphaMap:tex,alphaTest:.42});
+      inst.customDepthMaterial=new THREE.MeshDepthMaterial({depthPacking:THREE.RGBADepthPacking,map:tex,alphaTest:.42});
       list.forEach((pt,i)=>{
         const k=.72+Math.random()*.75;
         q.setFromEuler(e.set(0,rot+Math.random()*.7,0));
@@ -1794,8 +1808,9 @@ function animate(){
   if(!game.on) controls.update();
   renderer.render(scene,camera);
 }
-animate();
+window.__cgReady=true;
 document.getElementById('loading').style.display='none';
+animate();
 console.log('3D CG ready, ped:',treeCount);
 </script>
 </body>
